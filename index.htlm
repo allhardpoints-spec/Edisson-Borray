@@ -1,0 +1,40 @@
+import random
+import pandas as pd 
+ 
+albumes = [ 
+    "ARIRANG - BTS", 
+    "Kiss All the Time. Disco, Occasionally. - Harry Styles", 
+    "you seem pretty sad for a girl so in love - Olivia Rodrigo", 
+    "DeBÍ TiRAR MáS FOToS - Bad Bunny", 
+    "THE SIN : VANISH - ENHYPEN", 
+    "The Great Divide - Noah Kahan", 
+    "GOLDEN HOUR : PART 4 - ATEEZ", 
+    "GOLDEN HOUR : PART 5 - ATEEZ", 
+    "The Romantic - Bruno Mars", 
+    "The Art of Loving - Olivia Dean", 
+] 
+ 
+ratings = {a: 1000 for a in albumes}  # puntaje inicial 
+k = 32  # qué tan rápido cambia el ranking (más alto = cambia más rápido) 
+ 
+def expected_score(r_a, r_b): 
+    return 1 / (1 + 10 ** ((r_b - r_a) / 400)) 
+ 
+def update_elo(album_a, album_b, ganador): 
+    ra, rb = ratings[album_a], ratings[album_b] 
+    ea, eb = expected_score(ra, rb), expected_score(rb, ra) 
+ 
+    # ganador: "A" o "B" 
+    sa = 1 if ganador == "A" else 0 
+    sb = 1 if ganador == "B" else 0 
+ 
+    ratings[album_a] = ra + k * (sa - ea) 
+    ratings[album_b] = rb + k * (sb - eb) 
+ 
+def ver_top(n=10): 
+    df = pd.DataFrame({"album": list(ratings.keys()), "rating": list(ratings.values())}) 
+    df = df.sort_values("rating", ascending=False).reset_index(drop=True) 
+    return df.head(n) 
+ 
+ver_top(10) 
+ 
