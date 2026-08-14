@@ -27,6 +27,7 @@
         <div class="vs">VS</div>
         <div id="optionB" class="card" onclick="votar('B')">Cargando...</div>
     </div>
+
     <button class="btn-skip" onclick="siguienteDuelo()">Saltar par ↺</button>
 
     <!-- TABLA DE CLASIFICACIÓN -->
@@ -34,7 +35,11 @@
     <div id="leaderboard" class="leaderboard">Cargando ranking...</div>
 
     <script>
-        // Tus álbumes de Python adaptados a JavaScript (Puntaje inicial: 1000)
+
+        // ============================================================
+        // LISTA DE ÁLBUMES
+        // ============================================================
+
         let albumes = [
             { nombre: "ARIRANG - BTS", elo: 1000 },
             { nombre: "Kiss All the Time. Disco, Occasionally. - Harry Styles", elo: 1000 },
@@ -49,63 +54,209 @@
         ];
 
         let parActual = [];
-        const k = 32; // Qué tan rápido cambia el ranking
 
-        // --- MATEMÁTICA DEL ALGORITMO ELO ---
+        // Qué tan rápido cambia el ranking
+        const k = 32;
+
+
+        // ============================================================
+        // MATEMÁTICA DEL ALGORITMO ELO
+        // ============================================================
+
         function expectedScore(ra, rb) {
             return 1 / (1 + Math.pow(10, (rb - ra) / 400));
         }
 
-        // --- LÓGICA DEL JUEGO ---
-        function siguienteDuelo() {
-            if (albumes.length < 2) return;
-            
-            let indexA = Math.floor(Math.random() * albumes.length);
-            let indexB;
-            do {
-                indexB = Math.floor(Math.random() * albumes.length);
-            } while (indexA === indexB);
 
-            parActual = [albumes[indexA], albumes[indexB]];
-            
-            document.getElementById('optionA').innerText = parActual[0].nombre;
-            document.getElementById('optionB').innerText = parActual[1].nombre;
+        // ============================================================
+        // GUARDAR RANKING EN EL NAVEGADOR
+        // ============================================================
+
+        function guardarRanking() {
+            localStorage.setItem(
+                "rankingAlbumes",
+                JSON.stringify(albumes)
+            );
         }
 
+
+        // ============================================================
+        // CARGAR RANKING GUARDADO
+        // ============================================================
+
+        function cargarRanking() {
+
+            const datosGuardados = localStorage.getItem("rankingAlbumes");
+
+            if (datosGuardados) {
+                albumes = JSON.parse(datosGuardados);
+            }
+        }
+
+
+        // ============================================================
+        // SELECCIÓN INTELIGENTE DEL DUELO
+        // ============================================================
+
+        function siguienteDuelo() {
+
+            if (albumes.length < 2) return;
+
+            // Seleccionar el primer álbum aleatoriamente
+            let indexA = Math.floor(
+                Math.random() * albumes.length
+            );
+
+            // Obtener todos los demás álbumes
+            let candidatos = albumes.filter(
+                (album, index) => index !== indexA
+            );
+
+            // Ordenar por cercanía de ELO
+            candidatos.sort((a, b) => {
+
+                const diferenciaA = Math.abs(
+                    a.elo - albumes[indexA].elo
+                );
+
+                const diferenciaB = Math.abs(
+                    b.elo - albumes[indexA].elo
+                );
+
+                return diferenciaA - diferenciaB;
+            });
+
+            // Elegir aleatoriamente entre los 3
+            // álbumes con ELO más cercano
+            const cantidad = Math.min(
+                3,
+                candidatos.length
+            );
+
+            const indexB = Math.floor(
+                Math.random() * cantidad
+            );
+
+            parActual = [
+                albumes[indexA],
+                candidatos[indexB]
+            ];
+
+            // Mostrar los álbumes
+            document.getElementById("optionA").innerText =
+                parActual[0].nombre;
+
+            document.getElementById("optionB").innerText =
+                parActual[1].nombre;
+        }
+
+
+        // ============================================================
+        // REGISTRAR VOTO
+        // ============================================================
+
         function votar(ganador) {
+
+            // Seguridad: verificar que exista un duelo
+            if (parActual.length < 2) return;
+
             let albumA = parActual[0];
             let albumB = parActual[1];
-            
-            let ea = expectedScore(albumA.elo, albumB.elo);
-            let eb = expectedScore(albumB.elo, albumA.elo);
-            
+
+
+            // Calcular probabilidades esperadas
+            let ea = expectedScore(
+                albumA.elo,
+                albumB.elo
+            );
+
+            let eb = expectedScore(
+                albumB.elo,
+                albumA.elo
+            );
+
+
+            // Determinar ganador
             let sa = ganador === "A" ? 1 : 0;
             let sb = ganador === "B" ? 1 : 0;
-            
-            // Actualizar puntajes
-            albumA.elo = Math.round(albumA.elo + k * (sa - ea));
-            albumB.elo = Math.round(albumB.elo + k * (sb - eb));
 
+
+            // ========================================================
+            // ACTUALIZAR ELO
+            // Se conservan los decimales para mayor precisión
+            // ========================================================
+
+            albumA.elo =
+                albumA.elo + k * (sa - ea);
+
+            albumB.elo =
+                albumB.elo + k * (sb - eb);
+
+
+            // Guardar los resultados
+            guardarRanking();
+
+
+            // Actualizar ranking visual
             actualizarListaVisual();
+
+
+            // Generar nuevo duelo
             siguienteDuelo();
         }
 
+
+        // ============================================================
+        // ACTUALIZAR TABLA DE CLASIFICACIÓN
+        // ============================================================
+
         function actualizarListaVisual() {
-            // Clonar y ordenar de mayor a menor ELO
-            let copiaOrdenada = [...albumes].sort((a, b) => b.elo - a.elo);
-            
+
+            // Copiar y ordenar de mayor a menor ELO
+            let copiaOrdenada = [...albumes].sort(
+                (a, b) => b.elo - a.elo
+            );
+
+
             let html = "";
-            // Mostrar los mejores (head)
-            copiaOrdenada.slice(0, 10).forEach((item, index) => {
-                html += `<div class="item"><span>${index + 1}. ${item.nombre}</span> <strong>${item.elo} pts</strong></div>`;
-            });
-            document.getElementById('leaderboard').innerHTML = html;
+
+
+            // Mostrar los mejores 10
+            copiaOrdenada
+                .slice(0, 10)
+                .forEach((item, index) => {
+
+                    html += `
+                        <div class="item">
+                            <span>
+                                ${index + 1}. ${item.nombre}
+                            </span>
+
+                            <strong>
+                                ${Math.round(item.elo)} pts
+                            </strong>
+                        </div>
+                    `;
+                });
+
+
+            document.getElementById(
+                "leaderboard"
+            ).innerHTML = html;
         }
 
-        // Inicializar la aplicación
+
+        // ============================================================
+        // INICIALIZAR APLICACIÓN
+        // ============================================================
+
+        cargarRanking();
+
         actualizarListaVisual();
+
         siguienteDuelo();
+
     </script>
+
 </body>
 </html>
-   
